@@ -1,0 +1,159 @@
+# Cadena de decisiones - Feria Andina
+
+## 2026-12-02 - Paso 1: Modelo de datos MVP pedidos
+
+### Contexto
+
+Se definió el modelo de datos MVP para el flujo de pedidos, basado en `AGENTS.md` y checkpoint de revisión.
+
+### Decisiones
+
+- **`borrador` incluido**: se mantiene el estado `borrador` antes de `confirmado`. El MVP indica que el comprador “arma un pedido y lo confirma”; el borrador modela edición previa sin descontar stock.
+- **Transiciones de estado**: `borrador -> confirmado` lo realiza el comprador dueño; `confirmado -> recibido -> preparado -> entregado` lo gestiona la cooperativa dueña. No se pasa directo a `recibido` al confirmar.
+- **Usuario por rol discriminado**: `Usuario` se modela como unión `Comprador | UsuarioCooperativa`. `Comprador` no tiene `cooperativaId`; `UsuarioCooperativa` lo requiere. Evita ambigüedad en TypeScript estricto.
+- **`Pedido.cooperativaId` inmutable**: se fija al crear el pedido/borrador. El pedido se crea para una cooperativa explícita o queda determinada por el primer producto; todos los ítems deben pertenecer a la misma cooperativa.
+- **Stock en confirmación**: el borrador no descuenta stock. La confirmación revalida y descuenta stock de forma atómica/transaccional; si falta stock, falla completa sin efectos parciales.
+- **Snapshot de precio**: `ItemPedido` guarda `precioUnitario` y `subtotal`; cambios posteriores en el producto no afectan pedidos existentes.
+- **Moneda**: montos en centavos enteros (`Centavos`) para evitar errores de punto flotante.
+
+### Artefactos
+
+- `docs/api-pedidos.md`: entidades, tipos TypeScript, relaciones y reglas de integridad.
+
+## 2026-12-02 - Paso 2: Contrato REST flujo de pedidos
+
+### Contexto
+
+Se definió el contrato REST del MVP de pedidos usando el modelo aprobado en Paso 1.
+
+### Decisiones
+
+- **Crear vs confirmar separados**: `POST /pedidos` crea pedido en `borrador` (sin descontar stock); `POST /pedidos/:pedidoId/confirmar` ejecuta validación final y descuento atómico de stock, pasando a `confirmado`.
+- **Gestión cooperativa**: `PATCH /pedidos/:pedidoId/estado` solo acepta `recibido`, `preparado`, `entregado` y valida transición desde `confirmado` en adelante; cooperativa dueña únicamente.
+- **Consulta**: `GET /pedidos/:pedidoId` accesible solo para comprador dueño o cooperativa dueña.
+- **Errores uniformes**: todos los errores responden `{ "error": "string" }`; se usa `404` para recurso inexistente, `409` para conflictos de regla/transición/estado, `400` para input inválido, `401/403` para auth/autorización.
+- **Auth MVP**: contrato asume usuario autenticado resuelto por contexto simple (`usuarioId`, `rol`, `cooperativaId`), sin definir mecanismo complejo.
+
+### Artefactos
+
+- `docs/api-pedidos.md`: sección "Contrato REST - Flujo de pedidos (MVP)" con 4 endpoints, payloads, respuestas y errores.
+- `docs/bitacora-m2.md`: Paso 2 completado.
+
+## 2026-12-02 - Paso 3: Estructura Express módulo pedidos
+
+### Contexto
+
+Se definió la estructura de carpetas/archivos para implementar el módulo de pedidos en Express + TypeScript estricto, alineada al modelo y contrato aprobados.
+
+### Decisiones
+
+- **Separación por capas**: `pedidos.rutas.ts`, `pedidos.controlador.ts`, `pedidos.servicio.ts`, `pedidos.validacion.ts`; soporte con `pedidos.repositorio.ts` y `pedidos.tipos.ts`.
+- **Compartido mínimo para MVP**: se usa `error-aplicacion.ts` + `manejador-errores.ts` para errores consistentes `{ "error": "string" }`; se descartó `respuesta-error.ts` por duplicar responsabilidad.
+- **Auth simple**: `autenticacion-simple.ts` + `tipos/autenticacion.ts` para resolver contexto MVP (`usuarioId`, `rol`, `cooperativaId`) sin auth compleja.
+- **Repositorio en memoria**: interfaz + implementación en memoria en MVP; la confirmación debe ejecutar validación de stock, descuento y cambio de estado en una operación atómica, sin efectos parciales.
+- **Sin dependencias nuevas**: validación y manejo base propios; cualquier dependencia futura se documenta antes.
+
+### Artefactos
+
+- `docs/api-pedidos.md`: sección "Estructura propuesta - Módulo pedidos (MVP)".
+- `docs/bitacora-m2.md`: Paso 3 completado.
+
+## 2026-12-02 - Paso 4: Implementación crear/confirmar pedido
+
+### Contexto
+
+Se implementó el alcance aprobado para `POST /pedidos` y `POST /pedidos/:pedidoId/confirmar`, siguiendo modelo, contrato y estructura de `docs/api-pedidos.md`.
+
+### Decisiones
+
+- **Capas separadas**: se crearon rutas, controlador, servicio, validación, repositorio y tipos del módulo pedidos, más compartidos mínimos de error/auth y tipos de dominio.
+- **Duplicados en ítems**: la validación rechaza `productoId` duplicados en creación con `400 { "error": "El cuerpo de la solicitud es inválido" }`; el servicio compara existencia por IDs únicos para evitar falsos `404`.
+- **Confirmación segura**: se exige comprador dueño activo, se verifica que la cooperativa del pedido exista y esté activa, y se delega al repositorio la confirmación atómica en memoria (revalida, descuenta stock, pasa a `confirmado`).
+- **Errores y seguridad**: solo `ErrorAplicacion`/manejador exponen `{ "error": "string" }`; 401 para no autenticado, 403 para rol/pertenencia no autorizada; sin datos sensibles ni dependencias nuevas.
+
+### Artefactos
+
+- `src/tipos/dominio.ts`
+- `src/compartido/tipos/autenticacion.ts`
+- `src/compartido/errores/error-aplicacion.ts`
+- `src/compartido/errores/manejador-errores.ts`
+- `src/compartido/middleware/autenticacion-simple.ts`
+- `src/modulos/pedidos/pedidos.tipos.ts`
+- `src/modulos/pedidos/pedidos.validacion.ts`
+- `src/modulos/pedidos/pedidos.repositorio.ts`
+- `src/modulos/pedidos/pedidos.servicio.ts`
+- `src/modulos/pedidos/pedidos.controlador.ts`
+- `src/modulos/pedidos/pedidos.rutas.ts`
+- `src/app.ts`
+- `src/servidor.ts`
+
+## 2026-12-03 - Paso 4: Diseño de validaciones crear/confirmar pedido
+
+### Contexto
+
+Se documentó el diseño del Paso 4 para `POST /pedidos` y `POST /pedidos/:pedidoId/confirmar`, corrigiendo puntos críticos antes de implementación.
+
+### Decisiones
+
+- **Ítems duplicados**: rechazar `productoId` duplicados en creación con `400 { "error": "El cuerpo de la solicitud es inválido" }`; verificar existencia por IDs únicos para evitar falsos `404`.
+- **Cooperativa activa al confirmar**: confirmar solo si la cooperativa del pedido existe y está activa; caso contrario `404 Cooperativa no encontrada`.
+- **Auth/AuthZ**: `401` falta/invalidez de autenticación; `403` usuario autenticado sin rol comprador activo o sin pertenencia/dueño.
+- **Seguridad/consistencia**: errores siempre `{ "error": "string" }`, sin datos sensibles; confirmación atómica sin efectos parciales; sin dependencias nuevas.
+
+### Artefactos
+
+- `docs/api-pedidos.md`: sección "Diseño de implementación - Paso 4: Crear y confirmar pedido".
+- `docs/bitacora-m2.md`: Paso 4 documentado.
+
+## 2026-12-03 - Paso 4: Implementación real crear/confirmar pedido
+
+### Contexto
+
+Se materializó la implementación del Paso 4 para `POST /pedidos` y `POST /pedidos/:pedidoId/confirmar`, respetando `docs/api-pedidos.md` y `AGENTS.md`.
+
+### Decisiones
+
+- **Alcance acotado**: solo endpoints de creación y confirmación; no se implementaron GET/PATCH de pedidos.
+- **Validación de duplicados**: `pedidos.validacion.ts` rechaza `productoId` duplicados con `400` y mensaje del contrato para evitar ambigüedad.
+- **Existencia por IDs únicos**: `pedidos.servicio.ts` deduplica IDs antes de consultar productos, evitando falso `404`.
+- **Confirmación consistente**: `pedidos.servicio.ts` verifica dueño comprador activo y cooperativa del pedido existente/activa antes de confirmar; repositorio confirma atómicamente en memoria.
+- **Seguridad**: errores controlados por `ErrorAplicacion`/manejador con `{ "error": "string" }`; 401/403 coherentes; sin exponer datos sensibles.
+
+### Artefactos
+
+- Código en `src/` según estructura aprobada.
+- `.gitignore` mínimo para `node_modules/`, `dist/`, `.DS_Store`.
+
+## 2026-12-03 - Paso 5: Tests crear pedido
+
+### Contexto
+
+Se documentó y se agregó el test de `POST /pedidos` según contrato de `docs/api-pedidos.md`, usando Vitest + Supertest como stack definido por `AGENTS.md`.
+
+### Decisiones
+
+- **Aislamiento**: tests crean app con `crearPedidosRepositorioEnMemoria` y datos de prueba; sin dependencias externas.
+- **Cobertura de contrato**: incluye 201 exitoso, 400 datos inválidos/duplicados, 401 sin auth, 403 rol no comprador y comprador inactivo, 404 cooperativa inexistente/inactiva y producto inexistente, 409 producto de otra cooperativa o inactivo, 500 error inesperado con mensaje genérico.
+- **Aclaración MVP**: se documenta que la falta de stock no genera 409 en creación de borrador; el 409 por stock corresponde a confirmar pedido.
+
+### Artefactos
+
+- `tests/pedidos/crear-pedido.test.ts`
+
+## 2026-12-03 - Setup técnico del proyecto
+
+### Contexto
+
+El repo tenía código y tests, pero no tenía `package.json`, configuración TS/lint/test ni dependencias instaladas; `AGENTS.md` requiere Node.js, Express, TypeScript estricto, Vitest y Supertest.
+
+### Decisiones
+
+- **Dependencias nuevas (justificadas y registradas)**: `express` (runtime API); dev: `typescript`, `vitest`, `supertest`, `tsx`, `eslint`, `@eslint/js`, `typescript-eslint`, `@types/node`, `@types/express`, `@types/supertest` para cumplir stack, tipado estricto, tests y lint de `AGENTS.md`.
+- **Configuración mínima**: `tsconfig.json` estricto, `vitest.config.ts` en entorno node, `eslint.config.mjs` con TS recomendado; se ignoró `ejemplo.js` y se permitió `_next`/namespace de augmentación Express por compatibilidad técnica.
+- **Corrección de tipado**: `aRespuesta` en servicio acepta `PedidoConItems` y normaliza `confirmadoEn` a `null` para contrato de respuesta; fix en fixture de test (`creadoEn`).
+
+### Verificación
+
+- `npm test`: 19 passed.
+- `npm run lint`: OK.
+- `npm run typecheck`: OK.
