@@ -157,3 +157,24 @@ El repo tenía código y tests, pero no tenía `package.json`, configuración TS
 - `npm test`: 19 passed.
 - `npm run lint`: OK.
 - `npm run typecheck`: OK.
+
+## 2026-12-04 - Datos semilla y colección Postman
+
+### Contexto
+
+El servidor arrancaba con el repositorio en memoria vacío, por lo que cualquier request de Postman terminaba en `404 Cooperativa no encontrada`. Se necesitaba una forma de probar manualmente el flujo y ejemplos de error sin depender de los tests.
+
+### Decisiones
+
+- **Datos semilla**: `src/datos-semilla.ts` exporta `crearDatosSemilla()` con UUIDs fijos y `IDS_SEMILLA`. Incluye dos cooperativas, dos productos activos con stock, un producto inactivo y uno sin stock; así se cubren los flujos exitosos y los errores `409`.
+- **Arranque con datos**: `src/servidor.ts` pasa `crearDatosSemilla()` a `crearPedidosRepositorioEnMemoria`. Los tests siguen usando sus propios fixtures, sin acoplarse al seed.
+- **Postman importable**: se agregaron `postman/environments/feria-andina-m2.postman_environment.json` y `postman/collections/feria-andina-m2.postman_collection.json` (Collection v2.1). La colección guarda `pedidoId` y `pedidoSinStockId` como variables de colección.
+- **Alcance**: la colección solo incluye endpoints implementados (`POST /pedidos` y `POST /pedidos/:pedidoId/confirmar`) más ejemplos de error `401`, `400` y `409`.
+
+### Artefactos
+
+- `src/datos-semilla.ts`
+- `src/servidor.ts`
+- `postman/environments/feria-andina-m2.postman_environment.json`
+- `postman/collections/feria-andina-m2.postman_collection.json`
+- `tests/datos-semilla.test.ts`

@@ -1,0 +1,502 @@
+{
+  "info": {
+    "_postman_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+    "name": "Feria Andina M2",
+    "description": "Coleccion para probar los endpoints implementados de pedidos. Requiere el environment 'Feria Andina M2 - Local' y el servidor corriendo con npm run dev.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Pedidos",
+      "item": [
+        {
+          "name": "Crear pedido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test(\"estado borrador\", function () {",
+                  "  pm.expect(body.estado).to.eql(\"borrador\");",
+                  "});",
+                  "pm.test(\"total 450000\", function () {",
+                  "  pm.expect(body.total).to.eql(450000);",
+                  "});",
+                  "pm.collectionVariables.set(\"pedidoId\", body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-usuario-id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-rol",
+                "value": "{{rol}}",
+                "type": "text"
+              },
+              {
+                "key": "x-usuario-activo",
+                "value": "{{usuarioActivo}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cooperativaId\": \"{{cooperativaId}}\",\n  \"items\": [\n    { \"productoId\": \"{{productoId1}}\", \"cantidad\": 2 },\n    { \"productoId\": \"{{productoId2}}\", \"cantidad\": 1 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Confirmar pedido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test(\"estado confirmado\", function () {",
+                  "  pm.expect(body.estado).to.eql(\"confirmado\");",
+                  "});",
+                  "pm.test(\"confirmadoEn presente\", function () {",
+                  "  pm.expect(body.confirmadoEn).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-usuario-id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-rol",
+                "value": "{{rol}}",
+                "type": "text"
+              },
+              {
+                "key": "x-usuario-activo",
+                "value": "{{usuarioActivo}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos/{{pedidoId}}/confirmar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos",
+                "{{pedidoId}}",
+                "confirmar"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Errores",
+      "item": [
+        {
+          "name": "Crear pedido sin autenticacion (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401 No autenticado\", function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"mensaje\", function () {",
+                  "  pm.expect(pm.response.json().error).to.eql(\"No autenticado\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cooperativaId\": \"{{cooperativaId}}\",\n  \"items\": [\n    { \"productoId\": \"{{productoId1}}\", \"cantidad\": 1 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Crear pedido con body invalido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400 Bad Request\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"mensaje\", function () {",
+                  "  pm.expect(pm.response.json().error).to.eql(\"El cuerpo de la solicitud es inválido\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-usuario-id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-rol",
+                "value": "{{rol}}",
+                "type": "text"
+              },
+              {
+                "key": "x-usuario-activo",
+                "value": "{{usuarioActivo}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cooperativaId\": \"no-es-un-uuid\",\n  \"items\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Crear pedido con producto inactivo (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409 Conflict\", function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test(\"mensaje\", function () {",
+                  "  pm.expect(pm.response.json().error).to.eql(\"El producto no está activo\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-usuario-id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-rol",
+                "value": "{{rol}}",
+                "type": "text"
+              },
+              {
+                "key": "x-usuario-activo",
+                "value": "{{usuarioActivo}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cooperativaId\": \"{{cooperativaId}}\",\n  \"items\": [\n    { \"productoId\": \"{{productoInactivo}}\", \"cantidad\": 1 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Crear pedido con producto de otra cooperativa (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409 Conflict\", function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test(\"mensaje\", function () {",
+                  "  pm.expect(pm.response.json().error).to.eql(\"El producto no pertenece a la cooperativa del pedido\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-usuario-id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-rol",
+                "value": "{{rol}}",
+                "type": "text"
+              },
+              {
+                "key": "x-usuario-activo",
+                "value": "{{usuarioActivo}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cooperativaId\": \"{{cooperativaId}}\",\n  \"items\": [\n    { \"productoId\": \"{{productoOtraCoop}}\", \"cantidad\": 1 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Crear pedido con stock insuficiente (201, borrador)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created (el borrador no valida stock)\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set(\"pedidoSinStockId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-usuario-id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-rol",
+                "value": "{{rol}}",
+                "type": "text"
+              },
+              {
+                "key": "x-usuario-activo",
+                "value": "{{usuarioActivo}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cooperativaId\": \"{{cooperativaId}}\",\n  \"items\": [\n    { \"productoId\": \"{{productoSinStock}}\", \"cantidad\": 999 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Confirmar pedido sin stock (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409 Conflict\", function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test(\"mensaje\", function () {",
+                  "  pm.expect(pm.response.json().error).to.eql(\"Stock insuficiente para el producto\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-usuario-id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-rol",
+                "value": "{{rol}}",
+                "type": "text"
+              },
+              {
+                "key": "x-usuario-activo",
+                "value": "{{usuarioActivo}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos/{{pedidoSinStockId}}/confirmar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos",
+                "{{pedidoSinStockId}}",
+                "confirmar"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "pedidoId",
+      "value": ""
+    },
+    {
+      "key": "pedidoSinStockId",
+      "value": ""
+    }
+  ]
+}
