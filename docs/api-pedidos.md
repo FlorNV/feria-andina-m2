@@ -486,6 +486,71 @@ Valores permitidos en body: `"recibido" | "preparado" | "entregado"`.
 
 ---
 
+### 5) Listar productos por cooperativa
+
+| Campo | Valor |
+|---|---|
+| Método | `GET` |
+| Ruta | `/productos` |
+| Auth | No requerida. |
+| Descripción | Lista productos activos de una cooperativa, paginados de a 20. |
+
+**Parámetros de consulta**
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `cooperativaId` | `Id` (UUID) | Sí | Cooperativa cuyos productos se listan. Si el formato es inválido, responde `400`. |
+| `pagina` | entero `>= 1` | No | Página solicitada. Por defecto `1`. Si es inválida, responde `400`. |
+
+**Ejemplo**
+
+```http
+GET /productos?cooperativaId=11111111-1111-4111-8111-111111111111&pagina=1
+```
+
+**Respuesta exitosa**
+
+- Código: `200 OK`
+
+```json
+{
+  "productos": [
+    {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "cooperativaId": "11111111-1111-4111-8111-111111111111",
+      "nombre": "Miel",
+      "descripcion": "Miel de abeja artesanal",
+      "precioUnitario": 150000,
+      "stockDisponible": 100
+    }
+  ],
+  "paginacion": {
+    "pagina": 1,
+    "porPagina": 20,
+    "total": 1,
+    "totalPaginas": 1
+  }
+}
+```
+
+**Errores**
+
+| Código | Cuerpo | Cuándo |
+|---:|---|---|
+| 400 | `{ "error": "cooperativaId inválido" }` | `cooperativaId` ausente, repetido o con formato distinto de UUID. |
+| 400 | `{ "error": "pagina inválida" }` | `pagina` presente pero vacía, no entera, menor a `1` o fuera del rango seguro. |
+| 500 | `{ "error": "Error interno del servidor" }` | Falla inesperada; detalle solo en log. |
+
+**Decisiones del endpoint**
+
+- Solo se listan productos con `activo === true`.
+- El tamaño de página es fijo: `20`.
+- Se devuelven únicamente las columnas necesarias para el front: `id`, `cooperativaId`, `nombre`, `descripcion`, `precioUnitario` y `stockDisponible`. No se exponen `creadoEn`, `actualizadoEn` ni `activo`.
+- Una página fuera del rango devuelve `productos: []` manteniendo `total` y `totalPaginas`.
+- Un UUID válido de una cooperativa inexistente devuelve `200` con lista vacía y `total: 0`.
+
+---
+
 ## Reglas del contrato
 
 - **Inmutabilidad**: `cooperativaId` y `compradorId` no cambian. `items` no se modifican desde `confirmado`.
