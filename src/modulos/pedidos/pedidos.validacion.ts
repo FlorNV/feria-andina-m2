@@ -1,15 +1,9 @@
 import { ErrorAplicacion } from "../../compartido/errores/error-aplicacion";
+import { esUuid } from "../../compartido/validaciones/identificadores";
 import { CrearPedidoDto } from "./pedidos.tipos";
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function esObjeto(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === "object" && valor !== null && !Array.isArray(valor);
-}
-
-function esUuid(valor: unknown): valor is string {
-  return typeof valor === "string" && UUID_REGEX.test(valor);
 }
 
 function esEnteroPositivo(valor: unknown): valor is number {

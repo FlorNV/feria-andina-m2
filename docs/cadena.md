@@ -178,3 +178,77 @@ El servidor arrancaba con el repositorio en memoria vacío, por lo que cualquier
 - `postman/environments/feria-andina-m2.postman_environment.json`
 - `postman/collections/feria-andina-m2.postman_collection.json`
 - `tests/datos-semilla.test.ts`
+
+## 2026-12-04 - Endpoint GET /productos
+
+### Contexto
+
+Se implementó el listado de productos por cooperativa, requerido para el catálogo del comprador y como base del ABM de productos. El contrato no existía en `docs/api-pedidos.md`, por lo que se definió junto con la implementación.
+
+### Decisiones
+
+- **Contrato**: `GET /productos?cooperativaId=<uuid>&pagina=<entero>`. `cooperativaId` es obligatorio y debe ser UUID válido; `pagina` es opcional, entero `>= 1` y por defecto `1`.
+- **Respuesta**: `{ productos, paginacion }`, con `porPagina` fijo en `20` y metadatos `total` y `totalPaginas`. Una página fuera de rango devuelve lista vacía.
+- **Filtrado**: solo productos `activo === true` de la cooperativa indicada. No se expone el campo `activo`.
+- **Proyección**: se devuelven solo las columnas necesarias para el front (`id`, `cooperativaId`, `nombre`, `descripcion`, `precioUnitario`, `stockDisponible`); se omiten timestamps.
+- **Errores**: `400 { "error": "cooperativaId inválido" }` y `400 { "error": "pagina inválida" }`, manteniendo el formato uniforme del proyecto.
+- **Sin autenticación**: el endpoint es de consulta de catálogo y no agrega `401/403` al contrato.
+- **Persistencia**: el MVP usa repositorio en memoria. La consulta recibe `cooperativaId`, `limite` y `desplazamiento` como parámetros separados; al migrar a SQL se usarán placeholders (`$1`, `$2`, `$3`) sin concatenar valores.
+- **Sin dependencias nuevas**: la paginación y validación se resuelven con TypeScript y Express.
+
+### Artefactos
+
+- `src/compartido/validaciones/identificadores.ts`
+- `src/modulos/productos/productos.tipos.ts`
+- `src/modulos/productos/productos.validacion.ts`
+- `src/modulos/productos/productos.repositorio.ts`
+- `src/modulos/productos/productos.servicio.ts`
+- `src/modulos/productos/productos.controlador.ts`
+- `src/modulos/productos/productos.rutas.ts`
+- `src/app.ts`
+- `src/servidor.ts`
+- `tests/productos/listar-productos.test.ts`
+- `docs/api-pedidos.md`
+
+## 2026-12-04 - Catálogo frontend con Redux Toolkit
+
+### Contexto
+
+El repositorio solo tenía backend. Se creó un subproyecto aislado en `frontend/` con Vite, React y TypeScript estricto para consumir `GET /productos` y mostrar el catálogo de una cooperativa.
+
+### Decisiones
+
+- **Subproyecto aislado**: `frontend/` tiene su propio `package.json`, `tsconfig`, configuración de Vite y Vitest; no se mezclan dependencias con el backend.
+- **Dependencias justificadas**: `react`, `react-dom`, `@reduxjs/toolkit` y `react-redux` para UI y estado; `vite`, `@vitejs/plugin-react`, `typescript`, `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/jest-dom` y tipos de React para desarrollo y tests. No se agregaron frameworks CSS ni librerías HTTP.
+- **Contrato paginado**: el thunk `cargarProductos` devuelve `{ productos, paginacion }`; los type guards validan exactamente los nombres de campos de `GET /productos`. No se asume un array directo.
+- **Estados del slice**: `inactivo`, `cargando`, `exitoso` y `fallido`, manejados con `createAsyncThunk` y `rejectWithValue`.
+- **Hooks tipados**: `useAppSelector` y `useAppDispatch` en `aplicacion/hooks.ts`, con `EstadoRaiz` y `DespachoApp` derivados de la tienda.
+- **Carpetas en español**: `aplicacion`, `modulos/catalogo` y `pruebas`, alineadas a `AGENTS.md`.
+- **Keys estables**: el listado usa `key={producto.id}`.
+- **Precio en pesos**: el backend envía centavos; `TarjetaProducto` divide por `100` y formatea con `Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" })`. `150000` se muestra como `"$ 1.500,00"`.
+- **Sin stock**: con `stockDisponible === 0` se muestra exactamente `Sin stock`.
+- **Conexión sin `.env`**: Vite redirige `/productos` a `http://localhost:3000` mediante proxy.
+- **Tests**: Testing Library cubre stock disponible y stock `0`; no se usa `any`.
+
+### Artefactos
+
+- `frontend/package.json`
+- `frontend/tsconfig.json`
+- `frontend/vite.config.ts`
+- `frontend/vitest.config.ts`
+- `frontend/index.html`
+- `frontend/src/main.tsx`
+- `frontend/src/Aplicacion.tsx`
+- `frontend/src/estilos.css`
+- `frontend/src/aplicacion/tienda.ts`
+- `frontend/src/aplicacion/hooks.ts`
+- `frontend/src/modulos/catalogo/catalogo.tipos.ts`
+- `frontend/src/modulos/catalogo/catalogoSlice.ts`
+- `frontend/src/modulos/catalogo/Catalogo.tsx`
+- `frontend/src/modulos/catalogo/Catalogo.module.css`
+- `frontend/src/modulos/catalogo/TarjetaProducto.tsx`
+- `frontend/src/modulos/catalogo/TarjetaProducto.module.css`
+- `frontend/src/modulos/catalogo/TarjetaProducto.test.tsx`
+- `frontend/src/pruebas/configuracion.ts`
+- `docs/catalogo-frontend.md`
+- `eslint.config.mjs`
