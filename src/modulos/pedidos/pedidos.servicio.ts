@@ -33,12 +33,6 @@ export function crearPedidosServicio(repositorio: PedidosRepositorio) {
         throw new ErrorAplicacion(404, "Cooperativa no encontrada");
       }
 
-      const idsProductosUnicos = [...new Set(datos.items.map((item) => item.productoId))];
-      const productos = await repositorio.obtenerProductosPorIds(idsProductosUnicos);
-      if (productos.length !== idsProductosUnicos.length) {
-        throw new ErrorAplicacion(404, "Producto no encontrado");
-      }
-
       const pedido = await repositorio.crearPedido(comprador.usuarioId, datos);
       return aRespuesta(pedido);
     },

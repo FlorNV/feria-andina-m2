@@ -356,7 +356,6 @@ describe("POST /pedidos", () => {
       obtenerCooperativaPorId: async () => {
         throw new Error("fallo inesperado");
       },
-      obtenerProductosPorIds: async () => [],
       crearPedido: async () => {
         throw new Error("no implementado");
       },

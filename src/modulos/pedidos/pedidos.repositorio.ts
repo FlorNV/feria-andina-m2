@@ -11,26 +11,43 @@ interface DatosMemoria {
 
 export interface PedidosRepositorio {
   obtenerCooperativaPorId(id: Id): Promise<Cooperativa | null>;
-  obtenerProductosPorIds(ids: Id[]): Promise<Producto[]>;
   crearPedido(compradorId: Id, datos: CrearPedidoDto): Promise<PedidoConItems>;
   obtenerPedidoPorId(id: Id): Promise<PedidoConItems | null>;
   confirmarPedido(pedidoId: Id): Promise<PedidoConItems>;
 }
 
+function obtenerProductoDelPedido(
+  productos: readonly Producto[],
+  productoId: Id,
+  cooperativaId: Id,
+): Producto {
+  const producto = productos.find((candidato) => candidato.id === productoId);
+  if (!producto) {
+    throw new ErrorAplicacion(404, "Producto no encontrado");
+  }
+  if (producto.cooperativaId !== cooperativaId) {
+    throw new ErrorAplicacion(
+      409,
+      "El producto no pertenece a la cooperativa del pedido",
+    );
+  }
+  if (!producto.activo) {
+    throw new ErrorAplicacion(409, "El producto no está activo");
+  }
+  return producto;
+}
+
 export function crearPedidosRepositorioEnMemoria(
   datosIniciales?: Partial<DatosMemoria>,
 ): PedidosRepositorio {
-  const cooperativas = [...(datosIniciales?.cooperativas ?? [])];
-  const productos = [...(datosIniciales?.productos ?? [])];
-  const pedidos = [...(datosIniciales?.pedidos ?? [])];
+  const cooperativas = structuredClone(datosIniciales?.cooperativas ?? []);
+  const productos = structuredClone(datosIniciales?.productos ?? []);
+  const pedidos = structuredClone(datosIniciales?.pedidos ?? []);
 
   return {
     async obtenerCooperativaPorId(id: Id): Promise<Cooperativa | null> {
-      return cooperativas.find((cooperativa) => cooperativa.id === id) ?? null;
-    },
-
-    async obtenerProductosPorIds(ids: Id[]): Promise<Producto[]> {
-      return productos.filter((producto) => ids.includes(producto.id));
+      const cooperativa = cooperativas.find((candidata) => candidata.id === id);
+      return cooperativa ? structuredClone(cooperativa) : null;
     },
 
     async crearPedido(compradorId: Id, datos: CrearPedidoDto): Promise<PedidoConItems> {
@@ -38,19 +55,11 @@ export function crearPedidosRepositorioEnMemoria(
       const pedidoId = randomUUID();
 
       const items = datos.items.map((item) => {
-        const producto = productos.find((p) => p.id === item.productoId);
-        if (!producto) {
-          throw new ErrorAplicacion(404, "Producto no encontrado");
-        }
-        if (producto.cooperativaId !== datos.cooperativaId) {
-          throw new ErrorAplicacion(
-            409,
-            "El producto no pertenece a la cooperativa del pedido",
-          );
-        }
-        if (!producto.activo) {
-          throw new ErrorAplicacion(409, "El producto no está activo");
-        }
+        const producto = obtenerProductoDelPedido(
+          productos,
+          item.productoId,
+          datos.cooperativaId,
+        );
 
         return {
           id: randomUUID(),
@@ -96,19 +105,11 @@ export function crearPedidosRepositorioEnMemoria(
       }
 
       const productosPedido = pedido.items.map((item) => {
-        const producto = productos.find((p) => p.id === item.productoId);
-        if (!producto) {
-          throw new ErrorAplicacion(404, "Producto no encontrado");
-        }
-        if (producto.cooperativaId !== pedido.cooperativaId) {
-          throw new ErrorAplicacion(
-            409,
-            "El producto no pertenece a la cooperativa del pedido",
-          );
-        }
-        if (!producto.activo) {
-          throw new ErrorAplicacion(409, "El producto no está activo");
-        }
+        const producto = obtenerProductoDelPedido(
+          productos,
+          item.productoId,
+          pedido.cooperativaId,
+        );
         if (producto.stockDisponible < item.cantidad) {
           throw new ErrorAplicacion(409, "Stock insuficiente para el producto");
         }

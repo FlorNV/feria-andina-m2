@@ -252,3 +252,23 @@ El repositorio solo tenía backend. Se creó un subproyecto aislado en `frontend
 - `frontend/src/pruebas/configuracion.ts`
 - `docs/catalogo-frontend.md`
 - `eslint.config.mjs`
+
+## 2026-12-12 - Refactor acotado de pedidos
+
+### Contexto
+
+Se revisaron `pedidos.repositorio.ts` y `pedidos.servicio.ts` para reducir duplicación de validaciones de productos, aclarar responsabilidades y evitar fugas de estado entre pruebas con el repositorio en memoria.
+
+### Decisiones
+
+- **Validación de productos centralizada**: `pedidos.repositorio.ts` usa `obtenerProductoDelPedido` para validar existencia, pertenencia a la cooperativa y estado activo tanto al crear como al confirmar. Se mantienen códigos y mensajes del contrato.
+- **Frontera servicio/repositorio**: el servicio conserva autenticación, permisos, cooperativa activa y orquestación; el repositorio garantiza integridad de productos y confirmación atómica. Se eliminó el prechequeo redundante de productos en el servicio.
+- **Interfaz interna ajustada**: se retiró `obtenerProductosPorIds` del repositorio por quedar sin uso.
+- **Aislamiento en memoria**: los datos iniciales se clonan con `structuredClone`; las lecturas de cooperativas y pedidos devuelven copias para evitar mutaciones compartidas entre repositorios o pruebas.
+- **Sin cambios de contrato HTTP**: rutas, códigos, DTOs y formato `{ "error": "string" }` permanecen intactos. Sin dependencias nuevas.
+
+### Verificación
+
+- `npm test`: 79 passed.
+- `npm run lint`: OK.
+- `npm run typecheck`: OK.
