@@ -1,7 +1,11 @@
 import { randomUUID } from "crypto";
 import { ErrorAplicacion } from "../../compartido/errores/error-aplicacion";
 import { Cooperativa, Id, Producto } from "../../tipos/dominio";
-import { CrearPedidoDto, PedidoConItems } from "./pedidos.tipos";
+import {
+  CrearPedidoDto,
+  EstadoGestionPedido,
+  PedidoConItems,
+} from "./pedidos.tipos";
 
 interface DatosMemoria {
   cooperativas: Cooperativa[];
@@ -14,6 +18,10 @@ export interface PedidosRepositorio {
   crearPedido(compradorId: Id, datos: CrearPedidoDto): Promise<PedidoConItems>;
   obtenerPedidoPorId(id: Id): Promise<PedidoConItems | null>;
   confirmarPedido(pedidoId: Id): Promise<PedidoConItems>;
+  cambiarEstadoPedido(
+    pedidoId: Id,
+    estado: EstadoGestionPedido,
+  ): Promise<PedidoConItems>;
 }
 
 function obtenerProductoDelPedido(
@@ -125,6 +133,21 @@ export function crearPedidosRepositorioEnMemoria(
       pedido.confirmadoEn = ahora;
       pedido.actualizadoEn = ahora;
       pedido.total = pedido.items.reduce((acumulado, item) => acumulado + item.subtotal, 0);
+
+      return structuredClone(pedido);
+    },
+
+    async cambiarEstadoPedido(
+      pedidoId: Id,
+      estado: EstadoGestionPedido,
+    ): Promise<PedidoConItems> {
+      const pedido = pedidos.find((p) => p.id === pedidoId);
+      if (!pedido) {
+        throw new ErrorAplicacion(404, "Pedido no encontrado");
+      }
+
+      pedido.estado = estado;
+      pedido.actualizadoEn = new Date().toISOString();
 
       return structuredClone(pedido);
     },

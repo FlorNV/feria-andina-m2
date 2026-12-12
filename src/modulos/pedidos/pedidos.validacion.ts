@@ -1,6 +1,10 @@
 import { ErrorAplicacion } from "../../compartido/errores/error-aplicacion";
 import { esUuid } from "../../compartido/validaciones/identificadores";
-import { CrearPedidoDto } from "./pedidos.tipos";
+import {
+  CambiarEstadoPedidoDto,
+  CrearPedidoDto,
+  EstadoGestionPedido,
+} from "./pedidos.tipos";
 
 const MAXIMO_ITEMS_POR_PEDIDO = 50;
 const MAXIMO_CANTIDAD_POR_ITEM = 1000;
@@ -53,6 +57,19 @@ export function validarCrearPedido(body: unknown): CrearPedidoDto {
   });
 
   return { cooperativaId, items: itemsValidados };
+}
+
+function esEstadoGestionPedido(valor: unknown): valor is EstadoGestionPedido {
+  return valor === "recibido" || valor === "preparado" || valor === "entregado";
+}
+
+export function validarCambiarEstadoPedido(
+  body: unknown,
+): CambiarEstadoPedidoDto {
+  if (!esObjeto(body) || !esEstadoGestionPedido(body.estado)) {
+    throw new ErrorAplicacion(400, "El estado es inválido");
+  }
+  return { estado: body.estado };
 }
 
 export function validarPedidoId(pedidoId: unknown): string {

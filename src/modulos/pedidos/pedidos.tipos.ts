@@ -10,6 +10,15 @@ export interface CrearPedidoDto {
   items: ItemPedidoDto[];
 }
 
+export type EstadoGestionPedido = Extract<
+  EstadoPedido,
+  "recibido" | "preparado" | "entregado"
+>;
+
+export interface CambiarEstadoPedidoDto {
+  estado: EstadoGestionPedido;
+}
+
 export interface ItemPedidoRespuesta {
   id: Id;
   pedidoId: Id;

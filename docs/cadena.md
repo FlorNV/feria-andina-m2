@@ -272,3 +272,35 @@ Se revisaron `pedidos.repositorio.ts` y `pedidos.servicio.ts` para reducir dupli
 - `npm test`: 79 passed.
 - `npm run lint`: OK.
 - `npm run typecheck`: OK.
+
+## 2026-12-12 - PATCH estado de pedido
+
+### Contexto
+
+Se implementó el endpoint de gestión cooperativa `PATCH /pedidos/:pedidoId/estado`, ya definido en `docs/api-pedidos.md`, para completar el flujo `confirmado -> recibido -> preparado -> entregado`.
+
+### Decisiones
+
+- **Contrato sin cambios**: se respetan ruta, body `{ "estado": "recibido" | "preparado" | "entregado" }`, códigos HTTP y formato `{ "error": "string" }` del documento aprobado.
+- **Autorización**: solo usuarios con rol `cooperativa` activos y pertenecientes a la cooperativa dueña del pedido pueden aplicar cambios. `401` para falta de autenticación y `403` para rol, estado o cooperativa incorrectos.
+- **Transiciones**: mapa explícito en el servicio: `recibido` requiere `confirmado`, `preparado` requiere `recibido` y `entregado` requiere `preparado`. Cualquier otro cambio responde `409`.
+- **Persistencia**: el repositorio actualiza `estado` y `actualizadoEn`; no modifica ítems, total ni `confirmadoEn`. El servicio valida existencia, pertenencia y transición antes de persistir.
+- **Validación de entrada**: `pedidoId` debe ser UUID y `estado` debe ser uno de los tres valores de gestión; ambos casos inválidos responden `400`.
+- **Sin dependencias nuevas**: la implementación usa Express, TypeScript, Vitest y Supertest ya presentes.
+
+### Artefactos
+
+- `src/modulos/pedidos/pedidos.tipos.ts`
+- `src/modulos/pedidos/pedidos.validacion.ts`
+- `src/modulos/pedidos/pedidos.servicio.ts`
+- `src/modulos/pedidos/pedidos.repositorio.ts`
+- `src/modulos/pedidos/pedidos.controlador.ts`
+- `src/modulos/pedidos/pedidos.rutas.ts`
+- `tests/pedidos/cambiar-estado-pedido.test.ts`
+- `tests/pedidos/crear-pedido.test.ts` (mock del repositorio actualizado)
+
+### Verificación
+
+- `npm test`: 105 passed.
+- `npm run lint`: OK.
+- `npm run typecheck`: OK.
