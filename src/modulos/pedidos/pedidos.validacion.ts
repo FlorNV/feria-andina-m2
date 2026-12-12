@@ -2,12 +2,20 @@ import { ErrorAplicacion } from "../../compartido/errores/error-aplicacion";
 import { esUuid } from "../../compartido/validaciones/identificadores";
 import { CrearPedidoDto } from "./pedidos.tipos";
 
+const MAXIMO_ITEMS_POR_PEDIDO = 50;
+const MAXIMO_CANTIDAD_POR_ITEM = 1000;
+
 function esObjeto(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === "object" && valor !== null && !Array.isArray(valor);
 }
 
-function esEnteroPositivo(valor: unknown): valor is number {
-  return typeof valor === "number" && Number.isInteger(valor) && valor > 0;
+function esCantidadValida(valor: unknown): valor is number {
+  return (
+    typeof valor === "number" &&
+    Number.isSafeInteger(valor) &&
+    valor > 0 &&
+    valor <= MAXIMO_CANTIDAD_POR_ITEM
+  );
 }
 
 export function validarCrearPedido(body: unknown): CrearPedidoDto {
@@ -17,7 +25,12 @@ export function validarCrearPedido(body: unknown): CrearPedidoDto {
 
   const { cooperativaId, items } = body;
 
-  if (!esUuid(cooperativaId) || !Array.isArray(items) || items.length === 0) {
+  if (
+    !esUuid(cooperativaId) ||
+    !Array.isArray(items) ||
+    items.length === 0 ||
+    items.length > MAXIMO_ITEMS_POR_PEDIDO
+  ) {
     throw new ErrorAplicacion(400, "El cuerpo de la solicitud es inválido");
   }
 
@@ -26,7 +39,7 @@ export function validarCrearPedido(body: unknown): CrearPedidoDto {
     if (
       !esObjeto(item) ||
       !esUuid(item.productoId) ||
-      !esEnteroPositivo(item.cantidad)
+      !esCantidadValida(item.cantidad)
     ) {
       throw new ErrorAplicacion(400, "El cuerpo de la solicitud es inválido");
     }

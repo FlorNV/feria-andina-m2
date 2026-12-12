@@ -14,7 +14,14 @@ export function autenticacionSimple(
   const cooperativaId = req.header("x-cooperativa-id");
   const activoHeader = req.header("x-usuario-activo");
 
-  if (!usuarioId || !rol || !ROLES_VALIDOS.includes(rol as RolUsuario)) {
+  const activoValido = activoHeader === "true" || activoHeader === "false";
+
+  if (
+    !usuarioId ||
+    !rol ||
+    !ROLES_VALIDOS.includes(rol as RolUsuario) ||
+    !activoValido
+  ) {
     next(new ErrorAplicacion(401, "No autenticado"));
     return;
   }
@@ -28,7 +35,7 @@ export function autenticacionSimple(
     usuarioId,
     rol: rol as RolUsuario,
     cooperativaId: cooperativaId || undefined,
-    activo: activoHeader !== "false",
+    activo: activoHeader === "true",
   };
 
   next();

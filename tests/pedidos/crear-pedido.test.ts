@@ -41,6 +41,13 @@ function crearProducto(parcial?: Partial<Producto>): Producto {
   };
 }
 
+function crearItems(cantidad: number) {
+  return Array.from({ length: cantidad }, (_, indice) => ({
+    productoId: `33333333-3333-4333-8333-${String(indice + 1).padStart(12, "0")}`,
+    cantidad: 1,
+  }));
+}
+
 function crearAppDePrueba(datos?: {
   cooperativas?: Cooperativa[];
   productos?: Producto[];
@@ -194,6 +201,32 @@ describe("POST /pedidos", () => {
         ],
       },
     ],
+    [
+      "cantidad fuera del entero seguro",
+      {
+        cooperativaId: ID_COOPERATIVA,
+        items: [
+          {
+            productoId: ID_PRODUCTO_1,
+            cantidad: Number.MAX_SAFE_INTEGER + 1,
+          },
+        ],
+      },
+    ],
+    [
+      "cantidad mayor al máximo permitido",
+      {
+        cooperativaId: ID_COOPERATIVA,
+        items: [{ productoId: ID_PRODUCTO_1, cantidad: 1001 }],
+      },
+    ],
+    [
+      "demasiados ítems",
+      {
+        cooperativaId: ID_COOPERATIVA,
+        items: crearItems(51),
+      },
+    ],
   ])("responde 400 cuando hay datos inválidos: %s", async (_caso, body) => {
     const app = crearAppDePrueba();
 
@@ -201,6 +234,23 @@ describe("POST /pedidos", () => {
       .post("/pedidos")
       .set(autenticacionComprador())
       .send(body);
+
+    expect(respuesta.status).toBe(400);
+    expect(respuesta.body).toEqual({
+      error: "El cuerpo de la solicitud es inválido",
+    });
+  });
+
+  it("responde 400 cuando el JSON está mal formado", async () => {
+    const app = crearAppDePrueba();
+
+    const respuesta = await request(app)
+      .post("/pedidos")
+      .set({
+        ...autenticacionComprador(),
+        "Content-Type": "application/json",
+      })
+      .send('{"cooperativaId":');
 
     expect(respuesta.status).toBe(400);
     expect(respuesta.body).toEqual({
@@ -219,6 +269,34 @@ describe("POST /pedidos", () => {
     expect(respuesta.status).toBe(401);
     expect(respuesta.body).toEqual({ error: "No autenticado" });
   });
+
+  it.each([
+    ["ausente", undefined],
+    ["inválido", "yes"],
+  ])(
+    "responde 401 cuando x-usuario-activo está %s",
+    async (_caso, usuarioActivo) => {
+      const app = crearAppDePrueba();
+      const headers: Record<string, string> = {
+        "x-usuario-id": ID_COMPRADOR,
+        "x-rol": "comprador",
+      };
+      if (usuarioActivo !== undefined) {
+        headers["x-usuario-activo"] = usuarioActivo;
+      }
+
+      const respuesta = await request(app)
+        .post("/pedidos")
+        .set(headers)
+        .send({
+          cooperativaId: ID_COOPERATIVA,
+          items: [{ productoId: ID_PRODUCTO_1, cantidad: 1 }],
+        });
+
+      expect(respuesta.status).toBe(401);
+      expect(respuesta.body).toEqual({ error: "No autenticado" });
+    },
+  );
 
   it("responde 403 cuando el usuario no es comprador activo", async () => {
     const app = crearAppDePrueba();
@@ -356,7 +434,6 @@ describe("POST /pedidos", () => {
       obtenerCooperativaPorId: async () => {
         throw new Error("fallo inesperado");
       },
-      obtenerProductosPorIds: async () => [],
       crearPedido: async () => {
         throw new Error("no implementado");
       },
