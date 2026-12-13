@@ -1,0 +1,561 @@
+openapi: 3.0.3
+info:
+  title: Feria Andina - API de Productos y Pedidos
+  version: 0.1.0
+  description: |
+    API REST del MVP de Feria Andina.
+
+    Documenta únicamente las rutas implementadas en el backend:
+    - GET /productos
+    - POST /pedidos
+    - POST /pedidos/{pedidoId}/confirmar
+    - PATCH /pedidos/{pedidoId}/estado
+
+    La autenticación es simple y se realiza mediante headers. No usa JWT.
+    Los datos se guardan en memoria y se reinician con el proceso.
+
+    GET /pedidos/{pedidoId} figura como pendiente en el diseño funcional,
+    pero todavía no está implementado y por eso no se documenta aquí.
+servers:
+  - url: http://localhost:3000
+    description: Servidor local por defecto
+tags:
+  - name: Productos
+    description: Consulta de productos activos.
+  - name: Pedidos
+    description: Creación, confirmación y gestión de pedidos.
+paths:
+  /productos:
+    get:
+      tags:
+        - Productos
+      summary: Listar productos activos por cooperativa
+      description: |
+        Devuelve productos activos de una cooperativa, paginados de a 20.
+        No requiere autenticación.
+      operationId: listarProductos
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/CooperativaIdQuery"
+        - $ref: "#/components/parameters/PaginaQuery"
+      responses:
+        "200":
+          description: Listado paginado de productos activos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListarProductosRespuesta"
+        "400":
+          description: |
+            Datos de consulta inválidos. Ocurre cuando `cooperativaId` falta,
+            se repite o no es un UUID válido, o cuando `pagina` no es un entero
+            mayor o igual a 1.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                cooperativaIdInvalido:
+                  summary: cooperativaId ausente o inválido
+                  value:
+                    error: "cooperativaId inválido"
+                paginaInvalida:
+                  summary: pagina inválida
+                  value:
+                    error: "pagina inválida"
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+  /pedidos:
+    post:
+      tags:
+        - Pedidos
+      summary: Crear pedido en borrador
+      description: |
+        Crea un pedido en estado `borrador` para una cooperativa.
+        No descuenta stock. Requiere un comprador activo.
+      operationId: crearPedido
+      security:
+        - usuarioId: []
+          rol: []
+          usuarioActivo: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrearPedidoRequest"
+      responses:
+        "201":
+          description: Pedido creado en estado borrador.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PedidoRespuesta"
+        "400":
+          description: |
+            Cuerpo inválido. Incluye JSON malformado, campos faltantes,
+            tipos incorrectos, `items` vacío o con más de 50 elementos,
+            `cantidad` fuera de 1..1000, o `productoId` repetido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: "El cuerpo de la solicitud es inválido"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/NoAutorizado"
+        "404":
+          description: La cooperativa o algún producto no existe.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                cooperativaNoEncontrada:
+                  summary: Cooperativa inexistente o inactiva
+                  value:
+                    error: "Cooperativa no encontrada"
+                productoNoEncontrado:
+                  summary: Producto inexistente
+                  value:
+                    error: "Producto no encontrado"
+        "409":
+          description: El producto existe pero no puede usarse en el pedido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                productoDeOtraCooperativa:
+                  summary: Producto de otra cooperativa
+                  value:
+                    error: "El producto no pertenece a la cooperativa del pedido"
+                productoInactivo:
+                  summary: Producto inactivo
+                  value:
+                    error: "El producto no está activo"
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+  /pedidos/{pedidoId}/confirmar:
+    post:
+      tags:
+        - Pedidos
+      summary: Confirmar pedido
+      description: |
+        Confirma un pedido en estado `borrador`, revalida productos y stock,
+        descuenta stock y cambia el estado a `confirmado`.
+        Requiere ser el comprador dueño del pedido.
+      operationId: confirmarPedido
+      parameters:
+        - $ref: "#/components/parameters/PedidoIdPath"
+      security:
+        - usuarioId: []
+          rol: []
+          usuarioActivo: []
+      responses:
+        "200":
+          description: Pedido confirmado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PedidoRespuesta"
+        "400":
+          description: El `pedidoId` no tiene formato UUID válido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: "pedidoId inválido"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/NoAutorizado"
+        "404":
+          description: El pedido, la cooperativa o algún producto no existe.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                pedidoNoEncontrado:
+                  summary: Pedido inexistente
+                  value:
+                    error: "Pedido no encontrado"
+                cooperativaNoEncontrada:
+                  summary: Cooperativa inexistente o inactiva
+                  value:
+                    error: "Cooperativa no encontrada"
+                productoNoEncontrado:
+                  summary: Producto inexistente al confirmar
+                  value:
+                    error: "Producto no encontrado"
+        "409":
+          description: El pedido no puede confirmarse en su estado actual.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                estadoInvalido:
+                  summary: El pedido no está en borrador
+                  value:
+                    error: "El pedido no está en estado borrador"
+                pedidoVacio:
+                  summary: El pedido no tiene ítems
+                  value:
+                    error: "El pedido no tiene ítems"
+                stockInsuficiente:
+                  summary: Stock insuficiente
+                  value:
+                    error: "Stock insuficiente para el producto"
+                productoDeOtraCooperativa:
+                  summary: Producto de otra cooperativa
+                  value:
+                    error: "El producto no pertenece a la cooperativa del pedido"
+                productoInactivo:
+                  summary: Producto inactivo
+                  value:
+                    error: "El producto no está activo"
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+  /pedidos/{pedidoId}/estado:
+    patch:
+      tags:
+        - Pedidos
+      summary: Cambiar estado de gestión del pedido
+      description: |
+        Cambia el estado de un pedido siguiendo el flujo
+        `confirmado -> recibido -> preparado -> entregado`.
+        Requiere una cooperativa activa que sea dueña del pedido.
+      operationId: cambiarEstadoPedido
+      parameters:
+        - $ref: "#/components/parameters/PedidoIdPath"
+      security:
+        - usuarioId: []
+          rol: []
+          usuarioActivo: []
+          cooperativaId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CambiarEstadoPedidoRequest"
+      responses:
+        "200":
+          description: Pedido actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PedidoRespuesta"
+        "400":
+          description: |
+            `pedidoId` inválido, `estado` inválido o JSON malformado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                pedidoIdInvalido:
+                  summary: UUID de pedido inválido
+                  value:
+                    error: "pedidoId inválido"
+                estadoInvalido:
+                  summary: Estado ausente o fuera de los valores permitidos
+                  value:
+                    error: "El estado es inválido"
+                cuerpoInvalido:
+                  summary: JSON malformado
+                  value:
+                    error: "El cuerpo de la solicitud es inválido"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/NoAutorizado"
+        "404":
+          description: El pedido no existe.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: "Pedido no encontrado"
+        "409":
+          description: La transición de estado no es válida.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: "Transición de estado inválida"
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+components:
+  securitySchemes:
+    usuarioId:
+      type: apiKey
+      in: header
+      name: x-usuario-id
+      description: Identificador del usuario autenticado.
+    rol:
+      type: apiKey
+      in: header
+      name: x-rol
+      description: "Rol del usuario. Valores admitidos: `comprador` o `cooperativa`."
+    usuarioActivo:
+      type: apiKey
+      in: header
+      name: x-usuario-activo
+      description: "Estado del usuario. Valores admitidos: `true` o `false`."
+    cooperativaId:
+      type: apiKey
+      in: header
+      name: x-cooperativa-id
+      description: Identificador de la cooperativa. Obligatorio cuando `x-rol` es `cooperativa`.
+  parameters:
+    CooperativaIdQuery:
+      name: cooperativaId
+      in: query
+      required: true
+      description: |
+        Identificador de la cooperativa cuyos productos se listan.
+        Debe ser un UUID válido. Si se repite el parámetro, la solicitud es inválida.
+      schema:
+        $ref: "#/components/schemas/Id"
+    PaginaQuery:
+      name: pagina
+      in: query
+      required: false
+      description: Página solicitada, empezando en 1. Por defecto es 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PedidoIdPath:
+      name: pedidoId
+      in: path
+      required: true
+      description: Identificador UUID del pedido.
+      schema:
+        $ref: "#/components/schemas/Id"
+  responses:
+    NoAutenticado:
+      description: Falta autenticación o los headers son inválidos.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "No autenticado"
+    NoAutorizado:
+      description: El usuario autenticado no tiene permisos para la operación.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "No autorizado"
+    ErrorInterno:
+      description: Falla inesperada. El detalle se registra solo en el log del servidor.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "Error interno del servidor"
+  schemas:
+    Id:
+      type: string
+      format: uuid
+      pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+      description: UUID versión 1 a 5 con variante RFC 4122.
+    Error:
+      type: object
+      required:
+        - error
+      additionalProperties: false
+      properties:
+        error:
+          type: string
+    ProductoListado:
+      type: object
+      required:
+        - id
+        - cooperativaId
+        - nombre
+        - descripcion
+        - precioUnitario
+        - stockDisponible
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        cooperativaId:
+          $ref: "#/components/schemas/Id"
+        nombre:
+          type: string
+        descripcion:
+          type: string
+          nullable: true
+        precioUnitario:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Precio unitario en centavos.
+        stockDisponible:
+          type: integer
+          minimum: 0
+    PaginacionRespuesta:
+      type: object
+      required:
+        - pagina
+        - porPagina
+        - total
+        - totalPaginas
+      properties:
+        pagina:
+          type: integer
+          minimum: 1
+        porPagina:
+          type: integer
+          enum:
+            - 20
+        total:
+          type: integer
+          minimum: 0
+        totalPaginas:
+          type: integer
+          minimum: 0
+    ListarProductosRespuesta:
+      type: object
+      required:
+        - productos
+        - paginacion
+      properties:
+        productos:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductoListado"
+        paginacion:
+          $ref: "#/components/schemas/PaginacionRespuesta"
+    ItemPedidoEntrada:
+      type: object
+      required:
+        - productoId
+        - cantidad
+      properties:
+        productoId:
+          $ref: "#/components/schemas/Id"
+        cantidad:
+          type: integer
+          minimum: 1
+          maximum: 1000
+    CrearPedidoRequest:
+      type: object
+      required:
+        - cooperativaId
+        - items
+      properties:
+        cooperativaId:
+          $ref: "#/components/schemas/Id"
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: No se permite repetir el mismo `productoId`.
+          items:
+            $ref: "#/components/schemas/ItemPedidoEntrada"
+    EstadoPedido:
+      type: string
+      enum:
+        - borrador
+        - confirmado
+        - recibido
+        - preparado
+        - entregado
+    EstadoGestionPedido:
+      type: string
+      enum:
+        - recibido
+        - preparado
+        - entregado
+    CambiarEstadoPedidoRequest:
+      type: object
+      required:
+        - estado
+      properties:
+        estado:
+          $ref: "#/components/schemas/EstadoGestionPedido"
+    ItemPedidoRespuesta:
+      type: object
+      required:
+        - id
+        - pedidoId
+        - productoId
+        - cantidad
+        - precioUnitario
+        - subtotal
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        pedidoId:
+          $ref: "#/components/schemas/Id"
+        productoId:
+          $ref: "#/components/schemas/Id"
+        cantidad:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        precioUnitario:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Precio unitario en centavos.
+        subtotal:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Subtotal en centavos.
+    PedidoRespuesta:
+      type: object
+      required:
+        - id
+        - compradorId
+        - cooperativaId
+        - estado
+        - total
+        - confirmadoEn
+        - creadoEn
+        - actualizadoEn
+        - items
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        compradorId:
+          $ref: "#/components/schemas/Id"
+        cooperativaId:
+          $ref: "#/components/schemas/Id"
+        estado:
+          $ref: "#/components/schemas/EstadoPedido"
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Total del pedido en centavos.
+        confirmadoEn:
+          type: string
+          format: date-time
+          nullable: true
+        creadoEn:
+          type: string
+          format: date-time
+        actualizadoEn:
+          type: string
+          format: date-time
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ItemPedidoRespuesta"
