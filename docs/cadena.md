@@ -336,3 +336,33 @@ Se documentó el estado real del repositorio en `README.md` y se agregó `docs/o
 - `npm --prefix frontend run typecheck`: OK.
 - `npm --prefix frontend run build`: OK.
 - `npx --yes @redocly/cli lint docs/openapi.yaml`: OpenAPI válido; quedan dos advertencias esperadas (falta de licencia declarada y servidor local `localhost`).
+
+## 2026-12-13 - Workflow de CI para pull requests
+
+### Contexto
+
+El README listaba el pipeline de CI como pendiente y `AGENTS.md` lo requería junto con tests y README. Se agregó un workflow para validar cada pull request dirigido a `main`.
+
+### Decisiones
+
+- **Disparador acotado**: `pull_request` con base `main`; no se ejecuta en push directo ni en otras ramas.
+- **Menor privilegio**: `permissions: contents: read` a nivel workflow; sin secretos ni tokens adicionales.
+- **Node.js 22 LTS**: alineado con los tipos de Node 22 y el requisito documentado en README. Se usa caché npm.
+- **Jobs separados**: backend ejecuta `npm ci`, `npm run lint` y `npm test`; frontend ejecuta `npm --prefix frontend ci` y `npm --prefix frontend test`. El frontend no tiene script de lint propio.
+- **Acciones oficiales verificadas**: `actions/checkout@v7.0.1` y `actions/setup-node@v7.2.0`, últimas releases estables verificadas en los repositorios oficiales al 2026-12-13. Se configura `persist-credentials: false`.
+- **Sin acciones de terceros**: no se agregaron dependencias ni secretos.
+
+### Artefactos
+
+- `.github/workflows/ci.yml`
+- `README.md`
+- `docs/cadena.md`
+
+### Verificación
+
+- `ruby -e 'require "yaml"; YAML.load_file(".github/workflows/ci.yml")'`: YAML válido.
+- `npm run lint`: OK.
+- `npm test`: OK.
+- `npm --prefix frontend test`: OK.
+- `git diff --check`: OK.
+- El workflow se valida en GitHub Actions al abrir el pull request.

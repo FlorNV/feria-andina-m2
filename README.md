@@ -12,7 +12,7 @@ El proyecto es un MVP académico: los datos viven en memoria y la autenticación
 - Cambio de estado por parte de la cooperativa: `recibido`, `preparado` y `entregado`.
 - Catálogo frontend que consume `GET /productos`.
 
-No están implementados el ABM de productos, el panel de ventas, la consulta de detalle de pedido ni un pipeline de CI.
+No están implementados el ABM de productos, el panel de ventas ni la consulta de detalle de pedido.
 
 ## Stack
 
@@ -196,6 +196,10 @@ npm --prefix frontend run build
 
 Los tests del backend usan Vitest y Supertest con repositorios en memoria. Los del frontend usan Vitest, jsdom y Testing Library.
 
+## Integración continua
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en cada pull request dirigido a `main`. Usa Node.js 22, instala dependencias, ejecuta lint y tests del backend, y también instala dependencias y ejecuta los tests del frontend. El workflow declara permisos de solo lectura sobre el contenido del repositorio (`contents: read`).
+
 ## Pruebas manuales
 
 1. Iniciar el backend con `npm run dev`.
@@ -211,7 +215,6 @@ La colección de Postman cubre creación y confirmación de pedidos. El `PATCH` 
 - Los repositorios de productos y pedidos son independientes; sus stocks pueden desincronizarse en pruebas manuales.
 - La autenticación por headers es deliberadamente simple y no es apta para producción.
 - No hay base de datos, migraciones, JWT, ABM de productos ni panel de ventas.
-- No hay pipeline de CI configurado.
 
 ## Documentación adicional
 
