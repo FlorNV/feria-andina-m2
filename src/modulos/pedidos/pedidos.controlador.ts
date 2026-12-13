@@ -1,5 +1,9 @@
 import { NextFunction, Request, Response } from "express";
-import { validarCrearPedido, validarPedidoId } from "./pedidos.validacion";
+import {
+  validarCambiarEstadoPedido,
+  validarCrearPedido,
+  validarPedidoId,
+} from "./pedidos.validacion";
 import { crearPedidosServicio } from "./pedidos.servicio";
 
 export function crearPedidosControlador(
@@ -20,6 +24,25 @@ export function crearPedidosControlador(
       try {
         const pedidoId = validarPedidoId(req.params.pedidoId);
         const pedido = await servicio.confirmarPedido(req.usuario, pedidoId);
+        res.status(200).json(pedido);
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async cambiarEstadoPedido(
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ): Promise<void> {
+      try {
+        const pedidoId = validarPedidoId(req.params.pedidoId);
+        const datos = validarCambiarEstadoPedido(req.body);
+        const pedido = await servicio.cambiarEstadoPedido(
+          req.usuario,
+          pedidoId,
+          datos,
+        );
         res.status(200).json(pedido);
       } catch (error) {
         next(error);

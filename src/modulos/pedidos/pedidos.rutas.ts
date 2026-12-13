@@ -11,6 +11,7 @@ export function crearPedidosRutas(repositorio: PedidosRepositorio): Router {
 
   router.post("/", autenticacionSimple, controlador.crearPedido);
   router.post("/:pedidoId/confirmar", autenticacionSimple, controlador.confirmarPedido);
+  router.patch("/:pedidoId/estado", autenticacionSimple, controlador.cambiarEstadoPedido);
 
   return router;
 }

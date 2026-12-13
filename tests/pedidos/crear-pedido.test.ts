@@ -441,6 +441,9 @@ describe("POST /pedidos", () => {
       confirmarPedido: async () => {
         throw new Error("no implementado");
       },
+      cambiarEstadoPedido: async () => {
+        throw new Error("no implementado");
+      },
     };
     const app = crearApp(repositorioConFalla);
 
