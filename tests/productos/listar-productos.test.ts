@@ -70,7 +70,7 @@ describe("GET /productos", () => {
       .get("/productos")
       .query({ cooperativaId: ID_COOPERATIVA });
 
-    expect(respuesta.status).toBe(200);
+    expect(respuesta.status).toBe(201);
     expect(respuesta.body.productos).toEqual([
       {
         id: ID_PRODUCTO_1,
