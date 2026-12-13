@@ -282,7 +282,7 @@ Se implementó el endpoint de gestión cooperativa `PATCH /pedidos/:pedidoId/est
 ### Decisiones
 
 - **Contrato sin cambios**: se respetan ruta, body `{ "estado": "recibido" | "preparado" | "entregado" }`, códigos HTTP y formato `{ "error": "string" }` del documento aprobado.
-- **Autorización**: solo usuarios con rol `cooperativa` activos y pertenecientes a la cooperativa dueña del pedido pueden aplicar cambios. `401` para falta de autenticación y `403` para rol, estado o cooperativa incorrectos.
+- **Autorización**: solo usuarios con rol `cooperativa` activos y pertenecientes a la cooperativa dueña del pedido pueden aplicar cambios. `401` para falta de autenticación, `403` para rol o cooperativa incorrectos, `400` para estado inválido y `409` para transición inválida.
 - **Transiciones**: mapa explícito en el servicio: `recibido` requiere `confirmado`, `preparado` requiere `recibido` y `entregado` requiere `preparado`. Cualquier otro cambio responde `409`.
 - **Persistencia**: el repositorio actualiza `estado` y `actualizadoEn`; no modifica ítems, total ni `confirmadoEn`. El servicio valida existencia, pertenencia y transición antes de persistir.
 - **Validación de entrada**: `pedidoId` debe ser UUID y `estado` debe ser uno de los tres valores de gestión; ambos casos inválidos responden `400`.
@@ -304,3 +304,35 @@ Se implementó el endpoint de gestión cooperativa `PATCH /pedidos/:pedidoId/est
 - `npm test`: 105 passed.
 - `npm run lint`: OK.
 - `npm run typecheck`: OK.
+
+## 2026-12-13 - README y contrato OpenAPI
+
+### Contexto
+
+Se documentó el estado real del repositorio en `README.md` y se agregó `docs/openapi.yaml` para las rutas implementadas de productos y pedidos.
+
+### Decisiones
+
+- **README basado en el código**: scripts, comandos y variables se tomaron de `package.json`, `frontend/package.json`, `src/servidor.ts` y `frontend/vite.config.ts`. No se inventaron scripts ni variables.
+- **Sin `.env` obligatorio**: se documentó que no existe `.env.example` y que la única variable es `PUERTO`, opcional y con default `3000`.
+- **OpenAPI acotado a lo implementado**: se documentan `GET /productos`, `POST /pedidos`, `POST /pedidos/:pedidoId/confirmar` y `PATCH /pedidos/:pedidoId/estado`. No se documenta `GET /pedidos/:pedidoId` porque todavía no existe.
+- **Autenticación simple**: los headers `x-usuario-id`, `x-rol`, `x-usuario-activo` y `x-cooperativa-id` se describen como esquemas `apiKey` de OpenAPI.
+- **Errores alineados**: se documentan los códigos y mensajes reales, incluidos `400` por estado inválido, `409` por transición inválida y `404 Producto no encontrado` al confirmar.
+- **Correcciones documentales**: se ajustaron límites de creación de pedidos y se aclaró que la consulta de detalle de pedido sigue pendiente.
+
+### Artefactos
+
+- `README.md`
+- `docs/openapi.yaml`
+- `docs/api-pedidos.md`
+- `docs/cadena.md`
+
+### Verificación
+
+- `npm test`: 105 passed.
+- `npm run lint`: OK.
+- `npm run typecheck`: OK.
+- `npm --prefix frontend test`: 2 passed.
+- `npm --prefix frontend run typecheck`: OK.
+- `npm --prefix frontend run build`: OK.
+- `npx --yes @redocly/cli lint docs/openapi.yaml`: OpenAPI válido; quedan dos advertencias esperadas (falta de licencia declarada y servidor local `localhost`).

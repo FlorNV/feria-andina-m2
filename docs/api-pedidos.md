@@ -283,7 +283,7 @@ Supuestos: autenticación simple ya resuelta; la API identifica al usuario auten
 
 | Código | Cuerpo | Cuándo |
 |---:|---|---|
-| 400 | `{ "error": "El cuerpo de la solicitud es inválido" }` | JSON mal formado, campos faltantes, tipos inválidos, `cantidad <= 0`, `items` vacío. |
+| 400 | `{ "error": "El cuerpo de la solicitud es inválido" }` | JSON mal formado, campos faltantes, tipos inválidos, `cantidad <= 0`, `items` vacío, más de 50 ítems, `cantidad > 1000` o `productoId` repetido. |
 | 401 | `{ "error": "No autenticado" }` | Falta o es inválida la autenticación. |
 | 403 | `{ "error": "No autorizado" }` | Usuario autenticado no es `comprador` activo. |
 | 404 | `{ "error": "Cooperativa no encontrada" }` | `cooperativaId` no existe o está inactiva. |
@@ -357,6 +357,7 @@ Sin body.
 | 403 | `{ "error": "No autorizado" }` | No es comprador dueño del pedido. |
 | 404 | `{ "error": "Pedido no encontrado" }` | Pedido inexistente. |
 | 404 | `{ "error": "Cooperativa no encontrada" }` | La cooperativa del pedido no existe o está inactiva. |
+| 404 | `{ "error": "Producto no encontrado" }` | Algún producto del pedido dejó de existir antes de confirmar. |
 | 409 | `{ "error": "El pedido no está en estado borrador" }` | Transición inválida; solo `borrador -> confirmado`. |
 | 409 | `{ "error": "El pedido no tiene ítems" }` | Pedido vacío. |
 | 409 | `{ "error": "Stock insuficiente para el producto" }` | Algún ítem supera stock disponible al confirmar. |
@@ -374,6 +375,8 @@ Sin body.
 | Ruta | `/pedidos/:pedidoId` |
 | Auth | Requerida. Rol: `comprador` dueño o `cooperativa` dueña del pedido. |
 | Descripción | Obtiene el detalle de un pedido con sus ítems. |
+
+> Estado de implementación: pendiente. La ruta todavía no existe en el backend ni en `docs/openapi.yaml`.
 
 **Parámetros de ruta**
 
@@ -478,6 +481,7 @@ Valores permitidos en body: `"recibido" | "preparado" | "entregado"`.
 |---:|---|---|
 | 400 | `{ "error": "pedidoId inválido" }` | Formato de ID inválido. |
 | 400 | `{ "error": "El estado es inválido" }` | `estado` ausente, mal formado o fuera de `recibido`, `preparado`, `entregado`. |
+| 400 | `{ "error": "El cuerpo de la solicitud es inválido" }` | JSON mal formado. |
 | 401 | `{ "error": "No autenticado" }` | Falta o es inválida la autenticación. |
 | 403 | `{ "error": "No autorizado" }` | Usuario no es de la cooperativa dueña del pedido. |
 | 404 | `{ "error": "Pedido no encontrado" }` | Pedido inexistente. |
